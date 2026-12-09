@@ -767,5 +767,30 @@ else
     echo "⚠️ 未找到 files/usr/sbin/https-persist，跳过 HTTPS 自愈"
 fi
 
+# ===== luci-app-nfs（NFSv4 版，替换 feeds 自带的 v3 版）=====
+# feeds 里那版只支持 NFSv3 语义：生成 exports 不带 fsid=0 伪根、保存后调
+# /etc/init.d/nfs reload（25.12 的服务脚本是 nfsd，且没有 reload 动作），
+# 且依赖 v3 变体包，其 CONFLICTS 会把 nfs-kernel-server-v4 顶掉。
+# 上游：https://github.com/2286927/luci-app-nfs
+NFS_UI_REF="75a13f03b790cfa6b2515ce124ce6e038be215a2"
+rm -rf feeds/luci/applications/luci-app-nfs
+rm -rf package/feeds/luci/luci-app-nfs
+rm -rf package/luci-app-nfs
+if ! git clone --depth 1 https://github.com/2286927/luci-app-nfs package/luci-app-nfs; then
+    echo "❌ 克隆 luci-app-nfs 失败"
+    exit 1
+fi
+if ! ( cd package/luci-app-nfs && git fetch --depth 1 origin "$NFS_UI_REF" >/dev/null 2>&1 && git checkout -q "$NFS_UI_REF" ); then
+    echo "❌ luci-app-nfs 切换到 $NFS_UI_REF 失败"
+    exit 1
+fi
+if [ "$( cd package/luci-app-nfs && git rev-parse HEAD )" != "$NFS_UI_REF" ]; then
+    echo "❌ luci-app-nfs 版本校验失败"
+    exit 1
+fi
+chmod 755 package/luci-app-nfs/root/usr/sbin/nfs-v4-gen \
+          package/luci-app-nfs/root/etc/init.d/nfs
+echo "✅ luci-app-nfs（NFSv4 版）已就位：$NFS_UI_REF"
+
 echo -e "\n===== diy-part2.sh（25.12）执行结束 ====="
 echo ""
