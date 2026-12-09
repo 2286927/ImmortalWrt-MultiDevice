@@ -88,4 +88,28 @@ case "$_cur" in
 		;;
 esac
 
+# 7) ttyd：已启用 SSL 时确保证书路径可用；证书更新后重启以载入新证书
+#    只在用户自己开了 ssl=1 时介入，不改变默认（无证书的机型仍走 HTTP，
+#    否则 ttyd 会因为读不到证书直接起不来）。
+if [ -x /etc/init.d/ttyd ] && [ "$(uci -q get ttyd.@ttyd[0].ssl)" = "1" ]; then
+	_t=0
+	[ -n "$(uci -q get ttyd.@ttyd[0].ssl_cert)" ] || { uci -q set ttyd.@ttyd[0].ssl_cert="$LINK_CRT"; _t=1; }
+	[ -n "$(uci -q get ttyd.@ttyd[0].ssl_key)" ]  || { uci -q set ttyd.@ttyd[0].ssl_key="$LINK_KEY"; _t=1; }
+	[ "$_t" = "1" ] && { uci -q commit ttyd; log "ttyd 证书路径已补全"; }
+
+	_pid=$(pidof ttyd 2>/dev/null | awk '{print $1}')
+	if [ -n "$_pid" ] && [ -n "$D" ]; then
+		# busybox 无 stat，用证书内容指纹判断是否需要重载
+		_fp=$(md5sum "$D/fullchain.cer" 2>/dev/null | awk '{print $1}')
+		_old=$(cat /tmp/https-persist.certfp 2>/dev/null)
+		if [ -n "$_fp" ]; then
+			if [ "$_fp" != "$_old" ]; then
+				/etc/init.d/ttyd restart >/dev/null 2>&1
+				log "ttyd 已重启以载入新证书"
+			fi
+			echo "$_fp" > /tmp/https-persist.certfp
+		fi
+	fi
+fi
+
 exit 0

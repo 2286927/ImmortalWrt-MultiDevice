@@ -2,4 +2,8 @@
 config ttyd
 	option command '/bin/login'
 	option debug '7'
+	# 网页终端走 HTTPS：把 ssl 改 1，ssl_cert/ssl_key 指向 /etc/uhttpd.crt 与
+	# /etc/uhttpd.key（这两个路径由 https-persist 维护，指向 acme 签发的证书，
+	# 升级后自动恢复）。留空时 https-persist 会自动补上这两个路径。
+	option ssl '0'
 
