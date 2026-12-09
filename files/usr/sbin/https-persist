@@ -112,4 +112,59 @@ if [ -x /etc/init.d/ttyd ] && [ "$(uci -q get ttyd.@ttyd[0].ssl)" = "1" ]; then
 	fi
 fi
 
+# 8) dufs：证书路径按域名重建软链；证书更新后重启；证书就绪但进程不在则拉起
+#
+#    背景：dufs 用 --tls-cert/--tls-key 启动，两者不匹配（例如被 uhttpd 的
+#    自签占位覆盖成不相配的一对）时会直接退出。它由 procd 管理且带 respawn，
+#    默认 5 秒内崩 5 次即放弃重试，之后状态静默、日志无记录——表现为
+#    "端口在听、连上就断、服务查不到"。故此处做三件事：
+#      a. 按 tls_cert 文件名推导域名，找对应 acme 目录重建软链
+#      b. 证书内容指纹变化（续期）后重启 dufs，避免其继续使用旧证书
+#      c. 证书已就绪但进程不在（procd 已放弃 respawn）时拉起一次
+if [ -x /etc/init.d/dufs ] && [ "$(uci -q get dufs.config.enabled)" = "1" ]; then
+	_dcert=$(uci -q get dufs.config.tls_cert)
+	_dkey=$(uci -q get dufs.config.tls_key)
+
+	if [ -n "$_dcert" ]; then
+		case "$_dcert" in
+		"$CERT_DIR"/*)
+			_b=$(basename "$_dcert")
+			case "$_b" in
+			*.fullchain.crt) _dom="${_b%.fullchain.crt}" ;;
+			*.crt|*.pem)     _dom="${_b%.*}" ;;
+			*)               _dom="" ;;
+			esac
+
+			_dd=""
+			if [ -n "$_dom" ]; then
+				for s in "/etc/acme/${_dom}_ecc" "/etc/acme/${_dom}_rsa"; do
+					[ -s "$s/fullchain.cer" ] && { _dd="$s"; break; }
+				done
+			fi
+
+			if [ -n "$_dd" ]; then
+				link_to "$_dd/fullchain.cer" "$_dcert" || log "dufs 证书建链失败: $_dcert"
+				[ -n "$_dkey" ] && { link_to "$_dd/$_dom.key" "$_dkey" || log "dufs 密钥建链失败: $_dkey"; }
+
+				_dpid=$(pidof dufs 2>/dev/null | awk '{print $1}')
+				_dfp=$(md5sum "$_dd/fullchain.cer" 2>/dev/null | awk '{print $1}')
+				_dold=$(cat /tmp/https-persist.dufsfp 2>/dev/null)
+
+				if [ -n "$_dpid" ]; then
+					if [ -n "$_dfp" ] && [ "$_dfp" != "$_dold" ]; then
+						/etc/init.d/dufs restart >/dev/null 2>&1
+						log "dufs 已重启以载入新证书"
+					fi
+				else
+					# procd 放弃 respawn 后不会自愈，此处补一次拉起
+					/etc/init.d/dufs start >/dev/null 2>&1
+					log "dufs 未运行，已尝试拉起"
+				fi
+				[ -n "$_dfp" ] && echo "$_dfp" > /tmp/https-persist.dufsfp
+			fi
+			;;
+		esac
+	fi
+fi
+
 exit 0
