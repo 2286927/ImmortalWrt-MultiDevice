@@ -487,15 +487,6 @@ jobs:
             exit 1
           }
 
-      - name: 安装iStore商店
-        if: (github.event.inputs.istore == 'true')
-        run: |
-          cd openwrt
-          echo >> feeds.conf.default
-          echo 'src-git istore https://github.com/linkease/istore;main' >> feeds.conf.default
-          ./scripts/feeds update istore
-          ./scripts/feeds install -d y -p istore luci-app-store
-
       - name: 加载配置
         run: |
           # 定义注入函数
@@ -537,10 +528,21 @@ jobs:
         if: env.ENABLE_KEEPALIVED == 'true'
         run: |
           cd openwrt
-          git clone --depth=1 https://github.com/PlanetEditorX/luci-app-build.git
+          # 该包不在官方 feeds（immortalwrt/luci、packages 均无），只能从上游取。
+          # 锁定 commit 而不是跟随 main，保证同一次构建可复现、上游变更不会静默换代码。
+          REPO=https://github.com/PlanetEditorX/luci-app-build.git
+          PINNED=5a920c5268308da3cb4496b49e78d7542c466b98
+          rm -rf luci-app-build package/luci-app-keepalived-ha
+          git clone --quiet "$REPO" luci-app-build
+          git -C luci-app-build checkout --quiet "$PINNED"
+          ACTUAL=$(git -C luci-app-build rev-parse HEAD)
+          if [ "$ACTUAL" != "$PINNED" ]; then
+            echo "::error::keepalived-ha 版本校验失败：期望 $PINNED，实际 $ACTUAL"
+            exit 1
+          fi
           mkdir -p package/luci-app-keepalived-ha
           cp -r luci-app-build/luci-app-keepalived-ha/* package/luci-app-keepalived-ha/
-          echo ">>> 检查 keepalived-ha 是否启用："
+          echo ">>> keepalived-ha @ $ACTUAL"
           grep luci-app-keepalived-ha .config || echo "❌ keepalived-ha 未启用"
 
       - name: 生成编译配置

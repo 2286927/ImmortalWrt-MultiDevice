@@ -1,0 +1,91 @@
+#!/bin/sh
+# https-persist — 证书链自愈，保证 HTTPS 配置跨 sysupgrade 后可用
+#
+# 调用方：
+#   /etc/uci-defaults/96-https-persist（首启/升级后首启，一次性）
+#   /etc/init.d/https-persist         （每次开机，START=49 早于 uhttpd 的 S50）
+#
+# 设计约束：
+#   - 幂等：重复执行结果一致
+#   - 只补缺：不覆盖用户已改的 uci 值
+#   - 不阻断开机：任何异常均 exit 0
+#   - 不携带任何用户私有信息：域名在运行时从 /etc/acme/*_ecc|*_rsa 目录名推导
+#
+# 解决的问题：uhttpd 启动时若证书文件缺失，会按 /etc/config/uhttpd 的
+# cert defaults 就地生成自签占位；若 cert 路径指向 acme 工作目录，
+# 该占位会变成真实文件并被 sysupgrade 保留，从而永久遮蔽真实证书。
+# 本脚本在 uhttpd 启动前把 cert/key 指到稳定软链 /etc/uhttpd.crt|key。
+
+CERT_DIR=/etc/ssl/acme
+LINK_CRT=/etc/uhttpd.crt
+LINK_KEY=/etc/uhttpd.key
+
+log() { logger -t https-persist "$1"; }
+
+# 1) 选一个已签发域名目录：*_ecc 优先，其次 *_rsa
+pick_dir() {
+	for d in /etc/acme/*_ecc; do
+		[ -s "$d/fullchain.cer" ] && { echo "$d"; return 0; }
+	done
+	for d in /etc/acme/*_rsa; do
+		[ -s "$d/fullchain.cer" ] && { echo "$d"; return 0; }
+	done
+	return 1
+}
+
+# 2) 原子替换软链：目标已指向同一源则不动
+link_to() {
+	_src="$1"; _dst="$2"
+	[ -L "$_dst" ] && [ "$(readlink "$_dst")" = "$_src" ] && return 0
+	rm -f "$_dst" 2>/dev/null
+	ln -s "$_src" "$_dst" && return 0
+	return 1
+}
+
+D=$(pick_dir)
+
+if [ -n "$D" ]; then
+	dom=$(basename "$D")
+	case "$dom" in
+		*_ecc) dom="${dom%_ecc}" ;;
+		*_rsa) dom="${dom%_rsa}" ;;
+	esac
+
+	mkdir -p "$CERT_DIR"
+	chmod 700 "$CERT_DIR" 2>/dev/null
+
+	# 3) 对外稳定路径：供 dufs / socat / 其他服务按域名引用
+	link_to "$D/fullchain.cer" "$CERT_DIR/$dom.fullchain.crt" || log "建链失败: $dom.fullchain.crt"
+	link_to "$D/$dom.key"      "$CERT_DIR/$dom.key"          || log "建链失败: $dom.key"
+
+	# 4) uhttpd 专用稳定路径：避免自签占位写进 acme 工作目录
+	link_to "$D/fullchain.cer" "$LINK_CRT" || log "建链失败: $LINK_CRT"
+	link_to "$D/$dom.key"      "$LINK_KEY" || log "建链失败: $LINK_KEY"
+
+	[ -f "$D/$dom.key" ] && chmod 600 "$D/$dom.key" 2>/dev/null
+	log "证书链就绪: $dom"
+else
+	# 尚未签发证书：保留 uhttpd 自签占位，等 acme 首次签发后下一轮接管
+	log "未发现 acme 签发结果，暂用自签占位"
+fi
+
+# 5) uci 兜底：仅在为空时写默认值，绝不覆盖用户配置
+_changed=0
+[ -n "$(uci -q get uhttpd.main.cert)" ] || { uci -q set uhttpd.main.cert="$LINK_CRT"; _changed=1; }
+[ -n "$(uci -q get uhttpd.main.key)" ]  || { uci -q set uhttpd.main.key="$LINK_KEY"; _changed=1; }
+[ "$_changed" = "1" ] && uci -q commit uhttpd
+
+# 6) 一次性迁移：cert 仍指向 acme 工作目录的历史配置，改指稳定软链
+_cur=$(uci -q get uhttpd.main.cert)
+case "$_cur" in
+	"$CERT_DIR"/*)
+		[ -n "$D" ] && {
+			uci -q set uhttpd.main.cert="$LINK_CRT"
+			uci -q set uhttpd.main.key="$LINK_KEY"
+			uci -q commit uhttpd
+			log "uhttpd 证书路径已迁移到 $LINK_CRT"
+		}
+		;;
+esac
+
+exit 0

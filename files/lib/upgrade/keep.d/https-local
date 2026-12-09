@@ -1,0 +1,13 @@
+# HTTPS 升级保留清单
+# 由本仓库 files/ 提供，安装即生效；sysupgrade 保留配置（-k）时读取
+# 格式：一行一个绝对路径，目录递归保留
+#
+# 说明：/etc/config 目录本身由系统 keep.d/base-files 整份保留，此处不重复声明；
+#       /etc/ssl/acme 是本仓库约定的证书发布路径，用户签发的证书据此跨升级存活。
+/etc/config/uhttpd
+/etc/config/acme
+/etc/ssl/acme
+/etc/acme
+/etc/uhttpd.crt
+/etc/uhttpd.key
+/usr/sbin/https-persist

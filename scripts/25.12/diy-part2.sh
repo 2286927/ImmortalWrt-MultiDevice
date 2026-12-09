@@ -752,5 +752,20 @@ else
     echo ">>> 非 r68s 机型，跳过 vsftpd TLS 化"
 fi
 
+# ===== HTTPS 配置跨升级自愈（全机型）=====
+# 目的：使用者在 LuCI/acme 配好 HTTPS 后，sysupgrade 保留配置升级不丢证书链。
+# 做法：脚本权限强制 755（git 从 Windows 提交可能丢 +x），rc.d 软链在构建时生成
+#       （Windows 提交的符号链接不可靠），S49 早于 uhttpd 的 S50。
+if [ -f files/usr/sbin/https-persist ]; then
+    chmod 755 files/usr/sbin/https-persist \
+              files/etc/uci-defaults/96-https-persist \
+              files/etc/init.d/https-persist
+    mkdir -p files/etc/rc.d
+    ln -sf ../init.d/https-persist files/etc/rc.d/S49https-persist
+    echo "✅ https-persist 已就位（S49，早于 uhttpd S50）"
+else
+    echo "⚠️ 未找到 files/usr/sbin/https-persist，跳过 HTTPS 自愈"
+fi
+
 echo -e "\n===== diy-part2.sh（25.12）执行结束 ====="
 echo ""

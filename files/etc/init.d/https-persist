@@ -1,0 +1,9 @@
+#!/bin/sh /etc/rc.common
+# 每次开机在 uhttpd(S50) 之前重建证书软链，
+# 阻止 uhttpd 因证书缺失先写出自签占位、并被 sysupgrade 永久保留。
+START=49
+STOP=10
+
+start() {
+	[ -x /usr/sbin/https-persist ] && /usr/sbin/https-persist
+}

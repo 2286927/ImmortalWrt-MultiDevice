@@ -1,0 +1,4 @@
+#!/bin/sh
+# 首次启动（含 sysupgrade 后首次启动）执行一次，执行后由 OpenWrt 自动删除
+/usr/sbin/https-persist
+exit 0
