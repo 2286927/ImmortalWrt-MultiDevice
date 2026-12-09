@@ -151,7 +151,9 @@ if [ -x /etc/init.d/dufs ] && [ "$(uci -q get dufs.config.enabled)" = "1" ]; the
 				_dold=$(cat /tmp/https-persist.dufsfp 2>/dev/null)
 
 				if [ -n "$_dpid" ]; then
-					if [ -n "$_dfp" ] && [ "$_dfp" != "$_dold" ]; then
+					# 指纹存 /tmp，开机会清空；空值说明是开机首轮，
+					# 此时 dufs 尚未启动或刚启动，无需重启
+					if [ -n "$_dfp" ] && [ -n "$_dold" ] && [ "$_dfp" != "$_dold" ]; then
 						/etc/init.d/dufs restart >/dev/null 2>&1
 						log "dufs 已重启以载入新证书"
 					fi
