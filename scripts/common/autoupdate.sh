@@ -58,15 +58,15 @@ get_mirrors() { # 输出候选（每行一个；"-"=直连）
         auto|"")
             # 上次成功的镜像优先（重启后记忆失效，重新探测）
             [ -s "$MIRROR_MEM_FILE" ] && cat "$MIRROR_MEM_FILE"
-            # 由 autoupdate-maint 自动维护（2026-12-19，设备侧 10MB 分段实测，快→慢）
-            #   gh-proxy.com                12735 KB/s
-            #   gh.monlor.com                4028 KB/s
-            #   gh-proxy.org                 3981 KB/s
-            #   ghproxy.net                   239 KB/s
+            # 由 autoupdate-maint 自动维护（2026-12-21，设备侧 10MB 分段实测，快→慢）
+            #   gh-proxy.com                12879 KB/s
+            #   gh-proxy.org                 3953 KB/s
+            #   gh.monlor.com                3699 KB/s
+            #   ghproxy.net                   243 KB/s
             printf '%s\n' \
                 "https://gh-proxy.com/" \
-                "https://gh.monlor.com/" \
                 "https://gh-proxy.org/" \
+                "https://gh.monlor.com/" \
                 "https://ghproxy.net/" \
                 "-"
             ;;
