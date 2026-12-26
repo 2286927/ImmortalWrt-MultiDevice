@@ -772,7 +772,7 @@ fi
 # /etc/init.d/nfs reload（25.12 的服务脚本是 nfsd，且没有 reload 动作），
 # 且依赖 v3 变体包，其 CONFLICTS 会把 nfs-kernel-server-v4 顶掉。
 # 上游：https://github.com/2286927/luci-app-nfs
-NFS_UI_REF="75a13f03b790cfa6b2515ce124ce6e038be215a2"
+NFS_UI_REF="0558838532ee17f179d2a47ecf7b7d089b0c9789"
 rm -rf feeds/luci/applications/luci-app-nfs
 rm -rf package/feeds/luci/luci-app-nfs
 rm -rf package/luci-app-nfs
