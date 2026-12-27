@@ -36,11 +36,6 @@ on:
         type: choice
         options:
           - 'r68s-25.12.config'
-      enable_keepalived:
-        description: '集成 keepalived'
-        type: boolean
-        required: true
-        default: false
       enable_docker:
         description: '集成 Docker'
         type: boolean
@@ -88,7 +83,6 @@ env:
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN  }}
   BUILD_COMMIT_MSGS_FILE: ''
   CHECKED_COMMIT_MSGS_FILE: ''
-  ENABLE_KEEPALIVED: ${{ github.event.inputs.enable_keepalived || 'false' }}
   ENABLE_DOCKER: ${{ github.event.inputs.enable_docker || 'false' }}
   ENABLE_OPENCLASH: ${{ github.event.inputs.enable_openclash || 'true' }}
   ENABLE_WECHATPUSH: ${{ github.event.inputs.enable_wechatpush || 'false' }}
@@ -530,32 +524,10 @@ jobs:
           # 注入功能插件配置
           [ "$ENABLE_OPENCLASH" = "true" ] && inject_config "$GITHUB_WORKSPACE/config/openclash.config"
           [ "$ENABLE_WECHATPUSH" = "true" ] && inject_config "$GITHUB_WORKSPACE/config/wechatpush.config"
-          [ "$ENABLE_KEEPALIVED" = "true" ] && inject_config "$GITHUB_WORKSPACE/config/keepalived.config"
           [ "$ENABLE_DOCKER" = "true" ] && inject_config "$GITHUB_WORKSPACE/config/docker.config"
 
           # 禁用 Rust
           inject_config "$GITHUB_WORKSPACE/config/rust_disable.config"
-
-      - name: 添加 keepalived-ha 插件
-        if: env.ENABLE_KEEPALIVED == 'true'
-        run: |
-          cd openwrt
-          # 该包不在官方 feeds（immortalwrt/luci、packages 均无），只能从上游取。
-          # 锁定 commit 而不是跟随 main，保证同一次构建可复现、上游变更不会静默换代码。
-          REPO=https://github.com/PlanetEditorX/luci-app-build.git
-          PINNED=5a920c5268308da3cb4496b49e78d7542c466b98
-          rm -rf luci-app-build package/luci-app-keepalived-ha
-          git clone --quiet "$REPO" luci-app-build
-          git -C luci-app-build checkout --quiet "$PINNED"
-          ACTUAL=$(git -C luci-app-build rev-parse HEAD)
-          if [ "$ACTUAL" != "$PINNED" ]; then
-            echo "::error::keepalived-ha 版本校验失败：期望 $PINNED，实际 $ACTUAL"
-            exit 1
-          fi
-          mkdir -p package/luci-app-keepalived-ha
-          cp -r luci-app-build/luci-app-keepalived-ha/* package/luci-app-keepalived-ha/
-          echo ">>> keepalived-ha @ $ACTUAL"
-          grep luci-app-keepalived-ha .config || echo "❌ keepalived-ha 未启用"
 
       - name: 生成编译配置
         run: |
