@@ -2,22 +2,24 @@
 
 > 找固件直接看 **[固件索引 RELEASES.md](RELEASES.md)**：按设备列出最新版本与下载直链，不用在 Releases 页翻页。
 
-基于 [ImmortalWrt](https://github.com/immortalwrt/immortalwrt) 的多设备固件云编译仓库，通过 GitHub Actions 自动编译，共 **10 款设备，21 条编译线**（9 款 × 24.10/25.12 双版本 + Newifi Y1 21.02/23.05 专用线 + Globitel BT-R320 25.12 专用线），产物自动发布到 Releases。
+> **设备迁移通知（2026-12-27）**：Globitel BT-R320、OCTOPUS、R68S、CMCC RAX3000M 四款设备的专属配置、脚本与 Actions 工作流已迁移至独立仓库 **[ImmortalWrt-ARMv8-MultiDevice](https://github.com/2286927/ImmortalWrt-ARMv8-MultiDevice)**。本仓库中这 4 条 25.12 工作流已禁用，不再维护与更新；四款设备的固件请到新仓库的 Actions / Releases 获取。
+
+基于 [ImmortalWrt](https://github.com/immortalwrt/immortalwrt) 的多设备固件云编译仓库，通过 GitHub Actions 自动编译，产物自动发布到 Releases。原有 10 款设备 21 条编译线，其中 **Globitel BT-R320、OCTOPUS、R68S、CMCC RAX3000M 已迁移至新仓**（见上方迁移通知），本仓库继续维护其余 6 款设备：CM520-79F、极路由 HC5962、联想 Newifi D1 / D2 / Y1、玩客云 OneCloud。
 
 ## 支持设备
 
 | 设备 | 平台 | 版本线 | 说明 |
 |---|---|---|---|
 | CM520-79F | Qualcomm IPQ40xx | 24.10 / 25.12 | |
-| Globitel BT-R320 | MediaTek MT7981（Filogic 820） | 25.12 | eMMC，千兆 |
+| Globitel BT-R320 | MediaTek MT7981（Filogic 820） | 25.12 | eMMC，千兆；已迁移至新仓 |
 | 极路由 HC5962 | MediaTek MT7621 | 24.10 / 25.12 | |
 | 联想 Newifi D1 | MediaTek MT7621 | 24.10 / 25.12 | |
 | 联想 Newifi D2 | MediaTek MT7621 | 24.10 / 25.12 | |
 | 联想 Newifi Y1 | MediaTek MT7620 | 21.02 / 23.05 / 24.10 / 25.12 | 小内存设备；21.02 线含 USB 打印/扫描双模式 |
-| OCTOPUS | AMLogic S912（ARMv8） | 24.10 / 25.12 | 单网口定制 |
+| OCTOPUS | AMLogic S912（ARMv8） | 24.10 / 25.12 | 单网口定制；已迁移至新仓 |
 | 玩客云 OneCloud | AMLogic S805 | 24.10 / 25.12 | 单网口客户端模式，eMMC |
-| R68S | Rockchip RK3568 | 24.10 / 25.12 | 双2.5G 网口 |
-| CMCC RAX3000M | MediaTek MT7986（Filogic 830） | 24.10 / 25.12 | eMMC 版 |
+| R68S | Rockchip RK3568 | 24.10 / 25.12 | 双2.5G 网口；已迁移至新仓 |
+| CMCC RAX3000M | MediaTek MT7986（Filogic 830） | 24.10 / 25.12 | eMMC 版；已迁移至新仓 |
 
 ## 主要功能
 
